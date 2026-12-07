@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# FPM passes its staged payload through --define buildroot. RPM 6 computes a
+# different default root, so also pass the explicit option supported by RPM.
+buildroot_options=()
+for argument in "$@"; do
+  case "$argument" in
+    'buildroot '*) buildroot_options=(--buildroot "${argument#buildroot }");;
+  esac
+done
+
+exec "${ORION_RPMBUILD:?Set ORION_RPMBUILD to the real rpmbuild executable}" "${buildroot_options[@]}" "$@"

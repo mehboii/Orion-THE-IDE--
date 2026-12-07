@@ -76,8 +76,8 @@ Run `npm run test:terminal-resize` for browser checks of independent edge/corner
 ## Prerequisites & Installation
 
 The Windows installer upgrades the system installation in Program Files. After
-installing version 14, launch **ORION IDE 14** and confirm the window title shows
-**v14.0.0**. The app keeps its existing application data location. Builds validate
+installing version 15, launch **ORION IDE 15** and confirm the window title shows
+**v15.0.0**. The app keeps its existing application data location. Builds validate
 the packaged marketplace code and reject the obsolete blocked-install UI before
 creating an installer. Version 14 also fixes Windows Explorer file creation
 refresh, external editor file updates, and Run Agent command/folder synchronization,
@@ -264,6 +264,8 @@ Agent presets can also be saved in your user data directory (`<userData>/user_ag
 
 ---
 
+Version 15 adds independent terminal width and height controls, draggable terminal headers, and Expand/Restore while other terminals keep their own sizes.
+
 ## Building & Packaging for Linux
 
 Linux x64 releases include a portable **AppImage** for Fedora Workstation and
@@ -273,13 +275,13 @@ and a tar.gz archive. Node.js is only needed when building from source.
 ### Install on Fedora Workstation
 
 ```bash
-sudo dnf install ./agent-terminal-ide-14.0.0-x86_64.rpm
+sudo dnf install ./agent-terminal-ide-15.0.0-x86_64.rpm
 ```
 
 ### Install on Debian / Ubuntu
 
 ```bash
-sudo apt install ./agent-terminal-ide-14.0.0-amd64.deb
+sudo apt install ./agent-terminal-ide-15.0.0-amd64.deb
 ```
 
 Both installers add ORION IDE to the application launcher and install `tmux`
@@ -288,15 +290,15 @@ for persistent terminal sessions.
 ### Portable AppImage on either distribution
 
 ```bash
-chmod +x agent-terminal-ide-14.0.0-x86_64.AppImage
-./agent-terminal-ide-14.0.0-x86_64.AppImage
+chmod +x agent-terminal-ide-15.0.0-x86_64.AppImage
+./agent-terminal-ide-15.0.0-x86_64.AppImage
 ```
 
 Install `tmux` separately for persistent sessions (`sudo dnf install tmux` on
 Fedora or `sudo apt install tmux` on Debian). If FUSE 2 is unavailable, run:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-14.0.0-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-15.0.0-x86_64.AppImage
 ```
 
 ### Build all Linux packages
@@ -309,15 +311,15 @@ versions; a native Fedora build may require a newer glibc on the target machine.
 # Debian / Ubuntu build tools
 sudo apt install build-essential python3 rpm
 # Fedora build tools (when building natively on Fedora)
-sudo dnf install gcc-c++ make python3 rpm-build
+sudo dnf install gcc-c++ make python3 rpm-build libxcrypt-compat
 
 npm ci
 bash build-linux.sh
 ```
 
 The script rebuilds `node-pty` for the installed Electron version and writes
-AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-14.0.0-linux.txt` to `dist/`.
-Verify downloaded artifacts with `sha256sum -c SHA256SUMS-14.0.0-linux.txt`
+AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-15.0.0-linux.txt` to `dist/`.
+Verify downloaded artifacts with `sha256sum -c SHA256SUMS-15.0.0-linux.txt`
 from that directory.
 
 The **Build Linux Packages** GitHub Actions workflow builds all four formats.
