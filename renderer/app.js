@@ -497,6 +497,10 @@ class AppController {
 
   focusPane(paneId, record = true) {
     if (!this.panes.has(paneId)) return;
+    this.gridManager.bringPaneToFront(paneId);
+    if (this.gridManager.maximizedPaneId !== null && this.gridManager.maximizedPaneId !== paneId) {
+      this.gridManager.setMaximizedPane(paneId);
+    }
     this.focusedPaneId = paneId;
     if (record) this.recordNavigation({ type: 'pane', paneId });
     for (const [id, pane] of this.panes.entries()) {

@@ -904,52 +904,58 @@ kbd {
   flex: 1;
   min-height: 0;
   width: 100%;
-  display: grid;
+  display: block;
   gap: 1px;
   background: #000000; /* 1px gutter color like editor group borders */
   position: relative;
-  overflow: hidden;
+  overflow: auto;
 }
-.grid-layout-2x3 {
-  grid-template-rows: repeat(2, 1fr);
-  grid-template-columns: repeat(3, 1fr);
+.grid-container > .terminal-pane {
+  position: absolute;
+  box-sizing: border-box;
 }
-.grid-layout-3x2 {
-  grid-template-rows: repeat(3, 1fr);
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.grid-divider {
+.grid-container .pane-header { cursor: move; touch-action: none; }
+.pane-resize-handle {
   position: absolute;
   z-index: 10;
   background: transparent;
   transition: background 0.15s ease;
+  touch-action: none;
 }
-.grid-divider:hover,
-.grid-divider.dragging {
+.pane-resize-handle:hover,
+.pane-resize-handle:focus-visible,
+.pane-resize-handle.dragging {
   background: var(--vscode-focusBorder);
 }
-.grid-divider-x {
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  margin-left: -2px;
+.pane-resize-x {
+  top: var(--pane-header-height);
+  bottom: 16px;
+  right: 0;
+  width: 7px;
   cursor: col-resize;
 }
-.grid-divider-y {
-  left: 0;
-  right: 0;
-  height: 5px;
-  margin-top: -2px;
+.pane-resize-y {
+  left: 12px;
+  right: 16px;
+  bottom: 0;
+  height: 7px;
   cursor: row-resize;
 }
-.grid-divider-x-0 { left: 33.333%; }
-.grid-divider-x-1 { left: 66.666%; }
-.grid-divider-y-0 { top: 50%; }
-.grid-divider-y-1 { top: 66.666%; }
-.grid-layout-3x2 .grid-divider-x-0 { left: 50%; }
-.grid-layout-3x2 .grid-divider-x-1 { display: none; }
-.grid-layout-2x3 .grid-divider-y-1 { display: none; }
+.pane-resize-xy {
+  right: 1px;
+  bottom: 1px;
+  width: 15px;
+  height: 15px;
+  cursor: nwse-resize;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--text-muted) 3px 4px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.grid-maximized { overflow: hidden; }
+.grid-maximized > .terminal-pane:not(.pane-maximized),
+.pane-maximized > .pane-resize-handle {
+  display: none;
+}
 
 /* Terminal pane */
 .terminal-pane {
