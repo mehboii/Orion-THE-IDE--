@@ -17,6 +17,7 @@
     "test:updater": "node test/update-service.js && node test/update-ui.js && node test/update-app.js",
     "test:updater:live": "node test/update-live.js",
     "test:smoke": "node test/smoke.js",
+    "test:terminal-resize": "node test/terminal-resize.js",
     "test:workdir": "node test/verify-workdir-consistency.js",
     "test:external-cwd": "node test/verify-external-cwd.js",
     "test:custom-models": "node test/verify-custom-models.js",

@@ -60,7 +60,7 @@ with isolated application data.
 and tests real Open VSX Prettier activation/formatting, diagnostics, and webviews
 in a disposable editor profile.
 
-- **Dynamic Terminal Grid Layout**: Manage 4–6 terminal panes simultaneously arranged in **2x3** or **3x2** layout grids with real-time xterm.js reflowing on window and pane resize
+- **Independent Terminal Sizes**: Start with a **2x3** or **3x2** arrangement, then resize each terminal independently using its right edge, bottom edge, or bottom-right corner. Other terminals keep their own sizes and positions. Drag a terminal header to move it; the workspace scrolls for larger layouts. Focus a resize handle and use arrow keys (Shift for larger steps), or double-click to reset that terminal's size. **Expand** fills the workspace and **Restore** returns to the individual sizes; sessions keep running. Select a layout button to arrange all terminals again.
 - **tmux Persistent Backend**: Every terminal session is backed by a detached tmux session (`tmux new-session -A -s ide-<uuid>`). If the app crashes or quits, your CLI agent tasks continue executing in the background and reattach seamlessly upon app restart with scrollback intact.
 - **Orphan Session Detection & Recovery**: Automatically detects orphaned `ide-*` tmux sessions on app startup and offers a 1-click interface to reattach them into active grid panes.
 - **CLI Agent Presets**: Pre-populated with presets for **Claude Code** (`claude`), **Codex CLI** (`codex`), **Aider AI** (`aider`), and interactive system shells (`bash`/`zsh`).
@@ -70,6 +70,8 @@ in a disposable editor profile.
 - **Global Keyboard Shortcuts**: Quick pane navigation (`Ctrl+1..6`), add pane (`Ctrl+Shift+N`), close pane (`Ctrl+Shift+W`), and toggle broadcast (`Ctrl+Shift+B`).
 
 ---
+
+Run `npm run test:terminal-resize` for browser checks of independent edge/corner resizing, header dragging, keyboard controls, terminal reflow, and Expand/Restore. Install Playwright Chromium first (`npx playwright install chromium`), or set `CHROME_PATH` to an installed Chrome executable.
 
 ## Prerequisites & Installation
 
