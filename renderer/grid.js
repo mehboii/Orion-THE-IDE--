@@ -4,6 +4,7 @@ class GridManager {
     this.preset = '2x3';
     this.panes = new Map();
     this.layouts = new Map();
+    this._layoutAnchorId = null;
     this.maximizedPaneId = null;
     this._reflowTimer = null;
     this._initResizeObserver();
@@ -13,6 +14,7 @@ class GridManager {
     if (!['2x3', '3x2'].includes(preset)) return;
     this.setMaximizedPane(null);
     this.preset = preset;
+    this._layoutAnchorId = null;
     this.container.className = `grid-container grid-layout-${preset}`;
     this.container.scrollTo(0, 0);
     let slot = 0;
@@ -58,7 +60,9 @@ class GridManager {
     pane.destroy();
     this.panes.delete(paneId);
     this.layouts.delete(paneId);
+    if (this._layoutAnchorId === paneId) this._layoutAnchorId = null;
     if (this.maximizedPaneId === paneId) this.setMaximizedPane(null);
+    else this._applyLayouts();
   }
 
   bringPaneToFront(paneId) {
@@ -129,9 +133,9 @@ class GridManager {
   }
 
   _applyLayouts() {
+    this._resolveLayoutCollisions();
     for (const [id, pane] of this.panes) {
       const layout = this.layouts.get(id);
-      if (!layout.custom) Object.assign(layout, this._defaultBounds(layout.slot));
       const bounds = id === this.maximizedPaneId
         ? { x: 0, y: 0, width: this.container.clientWidth, height: this.container.clientHeight }
         : layout;
@@ -146,8 +150,44 @@ class GridManager {
     }
   }
 
+  _resolveLayoutCollisions() {
+    const gap = 10;
+    const requested = [...this.layouts.entries()].map(([id, layout]) => {
+      if (!layout.custom) Object.assign(layout, this._defaultBounds(layout.slot));
+      return { id, layout, x: layout.preferredX ?? layout.x, y: layout.preferredY ?? layout.y };
+    });
+    // Keep the terminal under the pointer anchored. Place the remaining panes
+    // near their requested positions, keeping their own widths and heights.
+    requested.sort((a, b) => Number(b.id === this._layoutAnchorId) - Number(a.id === this._layoutAnchorId)
+      || a.y - b.y || a.x - b.x || a.layout.slot - b.layout.slot);
+    const placed = [];
+    const isFree = (x, y, width, height) => placed.every(other =>
+      x + width + gap <= other.x + 0.01 || other.x + other.width + gap <= x + 0.01
+      || y + height + gap <= other.y + 0.01 || other.y + other.height + gap <= y + 0.01);
+    for (const { layout, x, y } of requested) {
+      let position = { x, y };
+      if (!isFree(x, y, layout.width, layout.height)) {
+        const xs = new Set([x, ...placed.map(other => Math.max(x, other.x + other.width + gap))]);
+        const ys = new Set([y, ...placed.map(other => Math.max(y, other.y + other.height + gap))]);
+        const candidates = [];
+        for (const nextX of xs) for (const nextY of ys) {
+          if (isFree(nextX, nextY, layout.width, layout.height)) {
+            candidates.push({ x: nextX, y: nextY, distance: (nextX - x) ** 2 + (nextY - y) ** 2 });
+          }
+        }
+        candidates.sort((a, b) => a.distance - b.distance || a.y - b.y || a.x - b.x);
+        position = candidates[0];
+      }
+      Object.assign(layout, { x: position.x, y: position.y });
+      placed.push({ x: layout.x, y: layout.y, width: layout.width, height: layout.height });
+    }
+  }
+
   _resizePane(pane, before, axis, dx, dy) {
     const layout = this.layouts.get(pane.id);
+    this._layoutAnchorId = pane.id;
+    layout.preferredX = before.x;
+    layout.preferredY = before.y;
     layout.custom = true;
     if (axis.includes('x')) layout.width = Math.max(120, before.width + dx);
     if (axis.includes('y')) layout.height = Math.max(80, before.height + dy);
@@ -176,8 +216,9 @@ class GridManager {
       const dx = move.clientX - startX + this.container.scrollLeft - scrollX;
       const dy = move.clientY - startY + this.container.scrollTop - scrollY;
       if (axis === 'move') {
+        this._layoutAnchorId = pane.id;
         Object.assign(this.layouts.get(pane.id), {
-          x: Math.max(0, before.x + dx), y: Math.max(0, before.y + dy), custom: true
+          preferredX: Math.max(0, before.x + dx), preferredY: Math.max(0, before.y + dy), custom: true
         });
         this._applyLayouts();
       } else {
@@ -255,6 +296,7 @@ class GridManager {
     for (const pane of this.panes.values()) pane.destroy();
     this.panes.clear();
     this.layouts.clear();
+    this._layoutAnchorId = null;
   }
 }
 
