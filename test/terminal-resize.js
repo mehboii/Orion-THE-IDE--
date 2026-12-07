@@ -31,10 +31,28 @@ async function drag(page, selector, dx, dy) {
   await settle(page);
 }
 
-function unchangedOthers(before, after, changedIndex) {
+function unchangedOtherSizes(before, after, changedIndex) {
   before.forEach((bounds, index) => {
-    if (index !== changedIndex) assert.deepEqual(after[index], bounds, `terminal ${index} must not move or resize`);
+    if (index !== changedIndex) {
+      for (const dimension of ['width', 'height', 'cols', 'rows']) {
+        assert.equal(after[index][dimension], bounds[dimension], `terminal ${index} must retain its ${dimension}`);
+      }
+    }
   });
+}
+
+function noOverlap(bounds) {
+  for (let a = 0; a < bounds.length; a++) for (let b = a + 1; b < bounds.length; b++) {
+    const first = bounds[a], second = bounds[b];
+    assert(first.x + first.width + 9 <= second.x || second.x + second.width + 9 <= first.x
+      || first.y + first.height + 9 <= second.y || second.y + second.height + 9 <= first.y,
+    `terminals ${a} and ${b} must have space between them`);
+  }
+}
+
+function staysAnchored(before, after, index) {
+  assert.equal(after[index].x, before[index].x, 'resized terminal stays anchored horizontally');
+  assert.equal(after[index].y, before[index].y, 'resized terminal stays anchored vertically');
 }
 
 (async () => {
@@ -75,20 +93,26 @@ function unchangedOthers(before, after, changedIndex) {
         const wider = await snapshot(page);
         assert(Math.abs(wider[index].width - before[index].width - 60) < 2, 'width follows pointer');
         assert(wider[index].cols > before[index].cols, 'xterm columns refit');
-        unchangedOthers(before, wider, index);
+        unchangedOtherSizes(before, wider, index);
+        staysAnchored(before, wider, index);
+        noOverlap(wider);
         await drag(page, handleSelector(index, 'y'), 0, 40);
         const taller = await snapshot(page);
         assert(Math.abs(taller[index].height - wider[index].height - 40) < 2, 'height follows pointer');
         assert(taller[index].rows > wider[index].rows, 'xterm rows refit');
-        unchangedOthers(before, taller, index);
+        unchangedOtherSizes(before, taller, index);
+        staysAnchored(before, taller, index);
+        noOverlap(taller);
         await drag(page, handleSelector(index, 'xy'), 30, 25);
         const larger = await snapshot(page);
         assert(Math.abs(larger[index].width - taller[index].width - 30) < 2,
           `${preset} pane ${index}: corner changes width (${taller[index].width} -> ${larger[index].width})`);
         assert(Math.abs(larger[index].height - taller[index].height - 25) < 2, 'corner changes height');
-        unchangedOthers(before, larger, index);
+        unchangedOtherSizes(before, larger, index);
+        staysAnchored(before, larger, index);
+        noOverlap(larger);
       }
-      console.log(`PASS ${preset}: all six terminals resize independently at either edge and corner; other positions and xterm dimensions stay unchanged`);
+      console.log(`PASS ${preset}: all six terminals resize without overlap; neighbors move aside and retain their sizes and xterm dimensions`);
     }
 
     await page.evaluate(() => grid.setPreset('2x3'));
@@ -101,7 +125,8 @@ function unchangedOthers(before, after, changedIndex) {
     const afterKeys = await snapshot(page);
     assert(Math.abs(afterKeys[0].width - beforeKeys[0].width - 10) < 2);
     assert(Math.abs(afterKeys[0].height - beforeKeys[0].height - 50) < 2);
-    unchangedOthers(beforeKeys, afterKeys, 0);
+    unchangedOtherSizes(beforeKeys, afterKeys, 0);
+    noOverlap(afterKeys);
     await page.locator(handleSelector(0, 'xy')).dblclick({ position: { x: 12, y: 12 } });
     await settle(page);
     assert.deepEqual(await snapshot(page), beforeKeys, 'double-click resets only this pane');
@@ -130,7 +155,8 @@ function unchangedOthers(before, after, changedIndex) {
     const minimum = await snapshot(page);
     assert.equal(minimum[0].width, 120);
     assert.equal(minimum[0].height, 80);
-    unchangedOthers(beforeMinimum, minimum, 0);
+    unchangedOtherSizes(beforeMinimum, minimum, 0);
+    noOverlap(minimum);
     const expand = page.locator(`${paneSelector(0)} .btn-expand-pane`);
     await expand.click();
     await settle(page);
@@ -160,21 +186,48 @@ function unchangedOthers(before, after, changedIndex) {
     assert(Math.abs(moved[0].y - beforeMove[0].y - 65) < 2);
     assert.equal(moved[0].cols, beforeMove[0].cols);
     assert.equal(moved[0].rows, beforeMove[0].rows);
-    unchangedOthers(beforeMove, moved, 0);
-    console.log('PASS header dragging moves only the selected terminal');
+    unchangedOtherSizes(beforeMove, moved, 0);
+    noOverlap(moved);
+    console.log('PASS header dragging moves neighbors out of the way without resizing them');
 
     await drag(page, handleSelector(0, 'xy'), 1100, 700);
     const oversized = await snapshot(page);
-    unchangedOthers(moved, oversized, 0);
+    unchangedOtherSizes(moved, oversized, 0);
+    staysAnchored(moved, oversized, 0);
+    noOverlap(oversized);
     assert(await page.evaluate(() => grid.container.scrollWidth > grid.container.clientWidth && grid.container.scrollHeight > grid.container.clientHeight));
     await page.setViewportSize({ width: 1000, height: 650 });
     await settle(page);
     assert.deepEqual((await snapshot(page))[0], oversized[0], 'custom sizes survive window resizing');
+    noOverlap(await snapshot(page));
     await page.evaluate(() => grid.setMaximizedPane('pane-0'));
     await page.evaluate(() => grid.removePaneFromGrid('pane-0'));
     await settle(page);
     assert.equal(await page.locator('.terminal-pane:visible').count(), 5);
     assert.equal(await page.evaluate(() => grid.layouts.has('pane-0')), false);
+    noOverlap(await snapshot(page));
+    for (const preset of ['2x3', '3x2']) {
+      await page.evaluate(preset => grid.setPreset(preset), preset);
+      await settle(page);
+      for (let step = 0; step < 20; step++) {
+        const index = step % 5;
+        const before = await snapshot(page);
+        await page.evaluate(({ index, step }) => {
+          const pane = [...grid.panes.values()][index];
+          const layout = { ...grid.layouts.get(pane.id) };
+          grid._resizePane(pane, layout, 'xy', 200 + step % 4 * 125 - layout.width,
+            100 + step % 3 * 90 - layout.height);
+        }, { index, step });
+        await settle(page);
+        const after = await snapshot(page);
+        unchangedOtherSizes(before, after, index);
+        staysAnchored(before, after, index);
+        noOverlap(after);
+        await page.evaluate(() => grid._applyLayouts());
+        assert.deepEqual(await snapshot(page), after, 'reapplying layouts must not move panes again');
+      }
+    }
+    console.log('PASS repeated mixed-size growth and shrinkage remain stable without overlap or layout drift');
     assert.deepEqual(errors, [], 'no browser errors');
     assert(await page.evaluate(() => resizeCalls.every(call => call.cols > 1 && call.rows > 1)));
     console.log('PASS workspace scrolling, custom sizes after window resize, PTY dimensions and expanded-pane removal');

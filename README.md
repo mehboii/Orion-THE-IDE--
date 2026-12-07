@@ -60,7 +60,7 @@ with isolated application data.
 and tests real Open VSX Prettier activation/formatting, diagnostics, and webviews
 in a disposable editor profile.
 
-- **Independent Terminal Sizes**: Start with a **2x3** or **3x2** arrangement, then resize each terminal independently using its right edge, bottom edge, or bottom-right corner. Other terminals keep their own sizes and positions. Drag a terminal header to move it; the workspace scrolls for larger layouts. Focus a resize handle and use arrow keys (Shift for larger steps), or double-click to reset that terminal's size. **Expand** fills the workspace and **Restore** returns to the individual sizes; sessions keep running. Select a layout button to arrange all terminals again.
+- **Independent Terminal Sizes**: Start with a **2x3** or **3x2** arrangement, then resize each terminal independently using its right edge, bottom edge, or bottom-right corner. Other terminals keep their own sizes and move aside automatically to prevent overlap. Drag a terminal header to move it; the workspace scrolls for larger layouts. Focus a resize handle and use arrow keys (Shift for larger steps), or double-click to reset that terminal's size. **Expand** fills the workspace and **Restore** returns to the individual sizes; sessions keep running. Select a layout button to arrange all terminals again.
 - **tmux Persistent Backend**: Every terminal session is backed by a detached tmux session (`tmux new-session -A -s ide-<uuid>`). If the app crashes or quits, your CLI agent tasks continue executing in the background and reattach seamlessly upon app restart with scrollback intact.
 - **Orphan Session Detection & Recovery**: Automatically detects orphaned `ide-*` tmux sessions on app startup and offers a 1-click interface to reattach them into active grid panes.
 - **CLI Agent Presets**: Pre-populated with presets for **Claude Code** (`claude`), **Codex CLI** (`codex`), **Aider AI** (`aider`), and interactive system shells (`bash`/`zsh`).
@@ -71,13 +71,13 @@ in a disposable editor profile.
 
 ---
 
-Run `npm run test:terminal-resize` for browser checks of independent edge/corner resizing, header dragging, keyboard controls, terminal reflow, and Expand/Restore. Install Playwright Chromium first (`npx playwright install chromium`), or set `CHROME_PATH` to an installed Chrome executable.
+Run `npm run test:terminal-resize` for browser checks of independent edge/corner resizing without overlap, header dragging, keyboard controls, terminal reflow, and Expand/Restore. Install Playwright Chromium first (`npx playwright install chromium`), or set `CHROME_PATH` to an installed Chrome executable.
 
 ## Prerequisites & Installation
 
 The Windows installer upgrades the system installation in Program Files. After
 installing version 15, launch **ORION IDE 15** and confirm the window title shows
-**v15.0.0**. The app keeps its existing application data location. Builds validate
+**v15.0.1**. The app keeps its existing application data location. Builds validate
 the packaged marketplace code and reject the obsolete blocked-install UI before
 creating an installer. Version 14 also fixes Windows Explorer file creation
 refresh, external editor file updates, and Run Agent command/folder synchronization,
@@ -275,13 +275,13 @@ and a tar.gz archive. Node.js is only needed when building from source.
 ### Install on Fedora Workstation
 
 ```bash
-sudo dnf install ./agent-terminal-ide-15.0.0-x86_64.rpm
+sudo dnf install ./agent-terminal-ide-15.0.1-x86_64.rpm
 ```
 
 ### Install on Debian / Ubuntu
 
 ```bash
-sudo apt install ./agent-terminal-ide-15.0.0-amd64.deb
+sudo apt install ./agent-terminal-ide-15.0.1-amd64.deb
 ```
 
 Both installers add ORION IDE to the application launcher and install `tmux`
@@ -290,15 +290,15 @@ for persistent terminal sessions.
 ### Portable AppImage on either distribution
 
 ```bash
-chmod +x agent-terminal-ide-15.0.0-x86_64.AppImage
-./agent-terminal-ide-15.0.0-x86_64.AppImage
+chmod +x agent-terminal-ide-15.0.1-x86_64.AppImage
+./agent-terminal-ide-15.0.1-x86_64.AppImage
 ```
 
 Install `tmux` separately for persistent sessions (`sudo dnf install tmux` on
 Fedora or `sudo apt install tmux` on Debian). If FUSE 2 is unavailable, run:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-15.0.0-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-15.0.1-x86_64.AppImage
 ```
 
 ### Build all Linux packages
@@ -318,8 +318,8 @@ bash build-linux.sh
 ```
 
 The script rebuilds `node-pty` for the installed Electron version and writes
-AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-15.0.0-linux.txt` to `dist/`.
-Verify downloaded artifacts with `sha256sum -c SHA256SUMS-15.0.0-linux.txt`
+AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-15.0.1-linux.txt` to `dist/`.
+Verify downloaded artifacts with `sha256sum -c SHA256SUMS-15.0.1-linux.txt`
 from that directory.
 
 The **Build Linux Packages** GitHub Actions workflow builds all four formats.
