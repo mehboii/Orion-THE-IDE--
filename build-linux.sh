@@ -15,10 +15,11 @@ if ! command -v rpmbuild >/dev/null; then
   echo "Install rpm-build on Fedora or rpm on Debian/Ubuntu before building." >&2
   exit 1
 fi
+ORION_RPMBUILD="$(command -v rpmbuild)"
 
 VERSION="$(node -p 'require("./package.json").version')"
 echo "=== Building Linux distributions (AppImage, deb, rpm, tar.gz) for version $VERSION ==="
-npm run dist:linux
+ORION_RPMBUILD="$ORION_RPMBUILD" PATH="$DIR/build/rpm-tools:$PATH" npm run dist:linux
 cd dist
 sha256sum "agent-terminal-ide-${VERSION}-"*.AppImage \
   "agent-terminal-ide-${VERSION}-"*.deb \

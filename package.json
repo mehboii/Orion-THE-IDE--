@@ -1,6 +1,6 @@
 {
   "name": "agent-terminal-ide",
-  "version": "14.0.0",
+  "version": "15.0.0",
   "description": "Desktop Terminal IDE for managing multiple CLI coding agents (Claude, Codex, Aider) simultaneously in a grid layout",
   "homepage": "https://github.com/mehboii/Orion-THE-IDE-",
   "main": "main/index.js",
@@ -134,7 +134,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ORION IDE 14"
+      "shortcutName": "ORION IDE 15"
     },
     "deb": {
       "depends": [
