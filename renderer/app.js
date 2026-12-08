@@ -351,6 +351,9 @@ class AppController {
         pane.setCwd(result.cwd);
       }
 
+      // The initial fit can happen before the PTY exists. Synchronize again
+      // once creation completes, using the current visible pane dimensions.
+      pane.fit();
       pane.setStatus('running');
       this.focusPane(paneId);
       this.updateFooter();

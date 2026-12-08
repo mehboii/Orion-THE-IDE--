@@ -129,6 +129,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       return () => ipcRenderer.removeListener('updater:download-progress', handler);
     }
   },
+  onWindowStateChanged: (callback) => {
+    const handler = (_event, state) => callback(state);
+    ipcRenderer.on('window:state-changed', handler);
+    return () => ipcRenderer.removeListener('window:state-changed', handler);
+  },
   controlWindow: (action) => ipcRenderer.invoke('window:control', action)
 });
 
