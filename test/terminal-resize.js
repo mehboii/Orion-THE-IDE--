@@ -55,6 +55,17 @@ function staysAnchored(before, after, index) {
   assert.equal(after[index].y, before[index].y, 'resized terminal stays anchored vertically');
 }
 
+async function withinVerticalBounds(page) {
+  const overflow = await page.evaluate(() => {
+    const area = grid.container.getBoundingClientRect();
+    return [...grid.panes.values()].map(pane => {
+      const rect = pane.container.getBoundingClientRect();
+      return { id: pane.id, top: rect.top, bottom: rect.bottom };
+    }).filter(rect => rect.top < area.top - 1 || rect.bottom > area.top + grid.container.clientHeight + 1);
+  });
+  assert.deepEqual(overflow, [], 'all terminal headers and bottom resize edges must remain inside the workspace');
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true });
   try {
@@ -85,6 +96,30 @@ function staysAnchored(before, after, index) {
     assert.equal(await page.locator('.grid-divider').count(), 0, 'shared dividers are removed');
 
     for (const preset of ['2x3', '3x2']) {
+      for (const index of [0, 5]) {
+        await page.evaluate(preset => grid.setPreset(preset), preset);
+        await settle(page);
+        const before = await snapshot(page);
+        await drag(page, handleSelector(index, 'y'), 0, 2000);
+        const capped = await snapshot(page);
+        await withinVerticalBounds(page);
+        unchangedOtherSizes(before, capped, index);
+        noOverlap(capped);
+        await page.locator(handleSelector(index, 'y')).focus();
+        for (let step = 0; step < 5; step++) await page.keyboard.press('Shift+ArrowDown');
+        await settle(page);
+        assert.equal((await snapshot(page))[index].height, capped[index].height, 'keyboard resizing also stops at the bottom boundary');
+        await drag(page, handleSelector(index, 'y'), 0, -60);
+        assert(Math.abs((await snapshot(page))[index].height - capped[index].height + 60) < 2, 'terminal can shrink again after reaching the boundary');
+        await withinVerticalBounds(page);
+        await drag(page, handleSelector(index, 'xy'), 20, 2000);
+        await withinVerticalBounds(page);
+        noOverlap(await snapshot(page));
+      }
+    }
+    console.log('PASS vertical resizing stops inside the application in both layouts, including bottom-row terminals and keyboard resizing');
+
+    for (const preset of ['2x3', '3x2']) {
       for (let index = 0; index < 6; index++) {
         await page.evaluate(preset => grid.setPreset(preset), preset);
         await settle(page);
@@ -98,19 +133,23 @@ function staysAnchored(before, after, index) {
         noOverlap(wider);
         await drag(page, handleSelector(index, 'y'), 0, 40);
         const taller = await snapshot(page);
-        assert(Math.abs(taller[index].height - wider[index].height - 40) < 2, 'height follows pointer');
-        assert(taller[index].rows > wider[index].rows, 'xterm rows refit');
+        const heightGrowth = taller[index].height - wider[index].height;
+        assert(heightGrowth >= -1 && heightGrowth <= 41, 'height follows pointer until reaching the workspace boundary');
+        if (heightGrowth > 20) assert(taller[index].rows > wider[index].rows, 'xterm rows refit');
         unchangedOtherSizes(before, taller, index);
         staysAnchored(before, taller, index);
         noOverlap(taller);
+        await withinVerticalBounds(page);
         await drag(page, handleSelector(index, 'xy'), 30, 25);
         const larger = await snapshot(page);
         assert(Math.abs(larger[index].width - taller[index].width - 30) < 2,
           `${preset} pane ${index}: corner changes width (${taller[index].width} -> ${larger[index].width})`);
-        assert(Math.abs(larger[index].height - taller[index].height - 25) < 2, 'corner changes height');
+        assert(larger[index].height >= taller[index].height - 1 && larger[index].height <= taller[index].height + 26,
+          'corner changes height within the workspace boundary');
         unchangedOtherSizes(before, larger, index);
         staysAnchored(before, larger, index);
         noOverlap(larger);
+        await withinVerticalBounds(page);
       }
       console.log(`PASS ${preset}: all six terminals resize without overlap; neighbors move aside and retain their sizes and xterm dimensions`);
     }
@@ -189,16 +228,30 @@ function staysAnchored(before, after, index) {
     unchangedOtherSizes(beforeMove, moved, 0);
     noOverlap(moved);
     console.log('PASS header dragging moves neighbors out of the way without resizing them');
+    await withinVerticalBounds(page);
+
+    const moveRect = await page.locator(`${paneSelector(0)} .pane-header`).boundingBox();
+    await page.mouse.move(moveRect.x + 2, moveRect.y + moveRect.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(moveRect.x + 2, moveRect.y + 2000, { steps: 6 });
+    await page.mouse.up();
+    await settle(page);
+    await withinVerticalBounds(page);
+    noOverlap(await snapshot(page));
+    const atBottom = await snapshot(page);
 
     await drag(page, handleSelector(0, 'xy'), 1100, 700);
     const oversized = await snapshot(page);
-    unchangedOtherSizes(moved, oversized, 0);
-    staysAnchored(moved, oversized, 0);
+    unchangedOtherSizes(atBottom, oversized, 0);
+    staysAnchored(atBottom, oversized, 0);
     noOverlap(oversized);
-    assert(await page.evaluate(() => grid.container.scrollWidth > grid.container.clientWidth && grid.container.scrollHeight > grid.container.clientHeight));
+    await withinVerticalBounds(page);
+    assert(await page.evaluate(() => grid.container.scrollWidth > grid.container.clientWidth
+      && grid.container.scrollHeight <= grid.container.clientHeight), 'workspace scrolls horizontally while terminals remain within its height');
     await page.setViewportSize({ width: 1000, height: 650 });
     await settle(page);
-    assert.deepEqual((await snapshot(page))[0], oversized[0], 'custom sizes survive window resizing');
+    assert.equal((await snapshot(page))[0].width, oversized[0].width, 'custom width survives window resizing');
+    await withinVerticalBounds(page);
     noOverlap(await snapshot(page));
     await page.evaluate(() => grid.setMaximizedPane('pane-0'));
     await page.evaluate(() => grid.removePaneFromGrid('pane-0'));
@@ -223,14 +276,20 @@ function staysAnchored(before, after, index) {
         unchangedOtherSizes(before, after, index);
         staysAnchored(before, after, index);
         noOverlap(after);
+        await withinVerticalBounds(page);
         await page.evaluate(() => grid._applyLayouts());
         assert.deepEqual(await snapshot(page), after, 'reapplying layouts must not move panes again');
       }
     }
     console.log('PASS repeated mixed-size growth and shrinkage remain stable without overlap or layout drift');
+    await page.setViewportSize({ width: 1000, height: 90 });
+    await settle(page);
+    await withinVerticalBounds(page);
+    noOverlap(await snapshot(page));
+    console.log('PASS moving, corner resizing and shrinking the application keep all terminal edges inside the visible height');
     assert.deepEqual(errors, [], 'no browser errors');
     assert(await page.evaluate(() => resizeCalls.every(call => call.cols > 1 && call.rows > 1)));
-    console.log('PASS workspace scrolling, custom sizes after window resize, PTY dimensions and expanded-pane removal');
+    console.log('PASS horizontal workspace scrolling, height limits after window resize, PTY dimensions and expanded-pane removal');
   } finally {
     await browser.close();
   }

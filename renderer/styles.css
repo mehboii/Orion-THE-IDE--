@@ -908,7 +908,8 @@ kbd {
   gap: 1px;
   background: #000000; /* 1px gutter color like editor group borders */
   position: relative;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 .grid-container > .terminal-pane {
   position: absolute;

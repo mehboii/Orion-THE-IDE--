@@ -132,6 +132,13 @@ class GridManager {
     return { x: (slot % columns) * (width + 10), y: Math.floor(slot / columns) * (height + 10), width, height };
   }
 
+  _workspaceHeight() {
+    // Reserve the horizontal scrollbar even before it appears, so making
+    // room beside a terminal cannot push its bottom handle out of view.
+    return Math.max(1, Math.min(this.container.clientHeight,
+      this.container.getBoundingClientRect().height - 16));
+  }
+
   _applyLayouts() {
     this._resolveLayoutCollisions();
     for (const [id, pane] of this.panes) {
@@ -144,17 +151,25 @@ class GridManager {
         width: `${bounds.width}px`, height: `${bounds.height}px`
       });
       for (const axis of ['x', 'y']) {
-        pane.container.querySelector(`.pane-resize-${axis}`).setAttribute('aria-valuenow',
-          String(Math.round(axis === 'x' ? bounds.width : bounds.height)));
+        const handle = pane.container.querySelector(`.pane-resize-${axis}`);
+        handle.setAttribute('aria-valuenow', String(Math.round(axis === 'x' ? bounds.width : bounds.height)));
+        if (axis === 'y') {
+          const maximum = Math.max(bounds.height, this._workspaceHeight() - bounds.y);
+          handle.setAttribute('aria-valuemin', String(Math.min(80, Math.round(maximum))));
+          handle.setAttribute('aria-valuemax', String(Math.round(maximum)));
+        }
       }
     }
   }
 
   _resolveLayoutCollisions() {
     const gap = 10;
+    const heightLimit = this._workspaceHeight();
     const requested = [...this.layouts.entries()].map(([id, layout]) => {
       if (!layout.custom) Object.assign(layout, this._defaultBounds(layout.slot));
-      return { id, layout, x: layout.preferredX ?? layout.x, y: layout.preferredY ?? layout.y };
+      layout.height = Math.max(Math.min(80, heightLimit), Math.min(layout.height, heightLimit));
+      return { id, layout, x: layout.preferredX ?? layout.x,
+        y: Math.max(0, Math.min(layout.preferredY ?? layout.y, heightLimit - layout.height)) };
     });
     // Keep the terminal under the pointer anchored. Place the remaining panes
     // near their requested positions, keeping their own widths and heights.
@@ -168,7 +183,9 @@ class GridManager {
       let position = { x, y };
       if (!isFree(x, y, layout.width, layout.height)) {
         const xs = new Set([x, ...placed.map(other => Math.max(x, other.x + other.width + gap))]);
-        const ys = new Set([y, ...placed.map(other => Math.max(y, other.y + other.height + gap))]);
+        const ys = new Set([y, 0, ...placed.flatMap(other =>
+          [other.y - layout.height - gap, other.y + other.height + gap])]
+          .filter(nextY => nextY >= 0 && nextY + layout.height <= heightLimit));
         const candidates = [];
         for (const nextX of xs) for (const nextY of ys) {
           if (isFree(nextX, nextY, layout.width, layout.height)) {
@@ -187,10 +204,14 @@ class GridManager {
     const layout = this.layouts.get(pane.id);
     this._layoutAnchorId = pane.id;
     layout.preferredX = before.x;
-    layout.preferredY = before.y;
+    const heightLimit = this._workspaceHeight();
+    layout.preferredY = Math.max(0, Math.min(before.y, heightLimit - Math.min(80, heightLimit)));
     layout.custom = true;
     if (axis.includes('x')) layout.width = Math.max(120, before.width + dx);
-    if (axis.includes('y')) layout.height = Math.max(80, before.height + dy);
+    if (axis.includes('y')) {
+      const maximum = heightLimit - layout.preferredY;
+      layout.height = Math.max(Math.min(80, maximum), Math.min(maximum, before.height + dy));
+    }
     this._applyLayouts();
     // Only this terminal's PTY needs new dimensions.
     pane.fit();
@@ -218,7 +239,8 @@ class GridManager {
       if (axis === 'move') {
         this._layoutAnchorId = pane.id;
         Object.assign(this.layouts.get(pane.id), {
-          preferredX: Math.max(0, before.x + dx), preferredY: Math.max(0, before.y + dy), custom: true
+          preferredX: Math.max(0, before.x + dx),
+          preferredY: Math.max(0, Math.min(before.y + dy, this._workspaceHeight() - before.height)), custom: true
         });
         this._applyLayouts();
       } else {
