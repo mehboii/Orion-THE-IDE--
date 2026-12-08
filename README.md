@@ -73,11 +73,13 @@ in a disposable editor profile.
 
 Run `npm run test:terminal-resize` for browser checks of independent edge/corner resizing without overlap, header dragging, keyboard controls, terminal reflow, and Expand/Restore. Install Playwright Chromium first (`npx playwright install chromium`), or set `CHROME_PATH` to an installed Chrome executable.
 
+Run `npm run test:terminal-window-states` in a Linux desktop session with `tmux` to check real minimize/restore, maximize/fullscreen transitions, expanded panes, and native terminal sizing. It uses an isolated profile and terminal server. Chosen pane sizes are preserved while fitting temporarily into smaller windows and restored when space is available again.
+
 ## Prerequisites & Installation
 
 The Windows installer upgrades the system installation in Program Files. After
 installing version 15, launch **ORION IDE 15** and confirm the window title shows
-**v15.0.2**. The app keeps its existing application data location. Builds validate
+**v15.0.3**. The app keeps its existing application data location. Builds validate
 the packaged marketplace code and reject the obsolete blocked-install UI before
 creating an installer. Version 14 also fixes Windows Explorer file creation
 refresh, external editor file updates, and Run Agent command/folder synchronization,
@@ -275,13 +277,13 @@ and a tar.gz archive. Node.js is only needed when building from source.
 ### Install on Fedora Workstation
 
 ```bash
-sudo dnf install ./agent-terminal-ide-15.0.2-x86_64.rpm
+sudo dnf install ./agent-terminal-ide-15.0.3-x86_64.rpm
 ```
 
 ### Install on Debian / Ubuntu
 
 ```bash
-sudo apt install ./agent-terminal-ide-15.0.2-amd64.deb
+sudo apt install ./agent-terminal-ide-15.0.3-amd64.deb
 ```
 
 Both installers add ORION IDE to the application launcher and install `tmux`
@@ -290,15 +292,15 @@ for persistent terminal sessions.
 ### Portable AppImage on either distribution
 
 ```bash
-chmod +x agent-terminal-ide-15.0.2-x86_64.AppImage
-./agent-terminal-ide-15.0.2-x86_64.AppImage
+chmod +x agent-terminal-ide-15.0.3-x86_64.AppImage
+./agent-terminal-ide-15.0.3-x86_64.AppImage
 ```
 
 Install `tmux` separately for persistent sessions (`sudo dnf install tmux` on
 Fedora or `sudo apt install tmux` on Debian). If FUSE 2 is unavailable, run:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-15.0.2-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./agent-terminal-ide-15.0.3-x86_64.AppImage
 ```
 
 ### Build all Linux packages
@@ -318,8 +320,8 @@ bash build-linux.sh
 ```
 
 The script rebuilds `node-pty` for the installed Electron version and writes
-AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-15.0.2-linux.txt` to `dist/`.
-Verify downloaded artifacts with `sha256sum -c SHA256SUMS-15.0.2-linux.txt`
+AppImage, DEB, RPM, tar.gz, and `SHA256SUMS-15.0.3-linux.txt` to `dist/`.
+Verify downloaded artifacts with `sha256sum -c SHA256SUMS-15.0.3-linux.txt`
 from that directory.
 
 The **Build Linux Packages** GitHub Actions workflow builds all four formats.

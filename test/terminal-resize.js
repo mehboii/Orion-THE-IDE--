@@ -96,6 +96,59 @@ async function withinVerticalBounds(page) {
     assert.equal(await page.locator('.grid-divider').count(), 0, 'shared dividers are removed');
 
     for (const preset of ['2x3', '3x2']) {
+      await page.evaluate(preset => grid.setPreset(preset), preset);
+      await settle(page);
+      await page.evaluate(() => {
+        const pane = grid.panes.get('pane-0');
+        const before = { ...grid.layouts.get(pane.id) };
+        grid._resizePane(pane, before, 'xy', 80, 700 - before.height);
+      });
+      await settle(page);
+      const normal = await snapshot(page);
+      await page.setViewportSize({ width: 1000, height: 450 });
+      await settle(page);
+      await withinVerticalBounds(page);
+      noOverlap(await snapshot(page));
+      await page.locator(handleSelector(0, 'x')).focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      await settle(page);
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await settle(page);
+      assert.deepEqual(await snapshot(page), normal, 'returning to the original window restores chosen terminal sizes and positions');
+
+      const calls = await page.evaluate(() => resizeCalls.length);
+      await page.evaluate(() => { grid.container.style.display = 'none'; grid.reflowAll(); });
+      await settle(page);
+      assert.equal(await page.evaluate(() => resizeCalls.length), calls, 'a hidden workspace must not resize PTYs');
+      await page.evaluate(() => { grid.container.style.display = 'block'; });
+      await settle(page);
+      assert.deepEqual(await snapshot(page), normal, 'a hidden and restored workspace retains its geometry');
+
+      await page.setViewportSize({ width: 1600, height: 1100 });
+      await settle(page);
+      await page.evaluate(() => {
+        const pane = grid.panes.get('pane-0');
+        const before = { ...grid.layouts.get(pane.id) };
+        grid._resizePane(pane, before, 'y', 0, 950 - before.height);
+      });
+      await settle(page);
+      const fullscreen = await snapshot(page);
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await settle(page);
+      await withinVerticalBounds(page);
+      await page.locator(handleSelector(0, 'y')).focus();
+      await page.keyboard.press('Shift+ArrowDown');
+      await settle(page);
+      await page.setViewportSize({ width: 1600, height: 1100 });
+      await settle(page);
+      assert.deepEqual(await snapshot(page), fullscreen, 'fullscreen pane sizes survive leaving and reentering fullscreen');
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await settle(page);
+    }
+    console.log('PASS smaller windows, hidden workspaces and fullscreen round trips preserve chosen pane geometry');
+
+    for (const preset of ['2x3', '3x2']) {
       for (const index of [0, 5]) {
         await page.evaluate(preset => grid.setPreset(preset), preset);
         await settle(page);
@@ -187,6 +240,24 @@ async function withinVerticalBounds(page) {
     await settle(page);
     assert.equal(await page.locator('.pane-resize-handle.dragging').count(), 0);
     assert.deepEqual(await snapshot(page), canceled, 'cancellation removes resize listeners');
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + 40);
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    assert.equal(await page.locator('.pane-resize-handle.dragging').count(), 0, 'window changes cancel the old resize gesture');
+    await page.mouse.move(rect.x + 75, rect.y + 40);
+    await page.mouse.up();
+    await settle(page);
+    assert.deepEqual(await snapshot(page), canceled, 'an old pointer movement cannot resize panes after a window transition');
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + 40);
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.locator('.pane-resize-handle.dragging').count(), 1, 'focusing the app does not cancel a new resize gesture');
+    await page.mouse.move(rect.x + rect.width / 2 + 30, rect.y + 40);
+    await page.mouse.up();
+    await settle(page);
+    assert(Math.abs((await snapshot(page))[0].width - canceled[0].width - 30) < 2, 'the first resize after focusing works');
+    await page.locator(handleSelector(0, 'x')).dblclick();
+    await settle(page);
     console.log('PASS pointer cancellation and unrelated touch handling');
 
     const beforeMinimum = await snapshot(page);

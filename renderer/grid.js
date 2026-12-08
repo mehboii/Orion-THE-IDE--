@@ -7,6 +7,7 @@ class GridManager {
     this._layoutAnchorId = null;
     this.maximizedPaneId = null;
     this._reflowTimer = null;
+    this._windowMinimized = false;
     this._initResizeObserver();
   }
 
@@ -27,6 +28,8 @@ class GridManager {
 
   addPaneToGrid(pane) {
     this.panes.set(pane.id, pane);
+    pane.canFit = () => this._canLayout()
+      && (this.maximizedPaneId === null || this.maximizedPaneId === pane.id);
     const usedSlots = new Set([...this.layouts.values()].map(layout => layout.slot));
     let slot = 0;
     while (usedSlots.has(slot)) slot++;
@@ -102,23 +105,49 @@ class GridManager {
 
   reflowAll() {
     if (this._reflowTimer) cancelAnimationFrame(this._reflowTimer);
+    this._reflowTimer = null;
+    if (!this._canLayout()) return;
     this._reflowTimer = requestAnimationFrame(() => {
       this._reflowTimer = null;
+      if (!this._canLayout()) return;
+      this._applyLayouts();
       for (const pane of this.panes.values()) pane.fit();
     });
   }
 
   _initResizeObserver() {
-    const onResize = () => {
-      this._applyLayouts();
+    const onWindowChange = (cancelDrag = true) => {
+      if (cancelDrag) this._stopDrag?.();
+      // A restored/background window may still have animation frames
+      // throttled. Refresh now, then repeat after the final resize settles.
+      if (this._canLayout()) {
+        this._applyLayouts();
+        for (const pane of this.panes.values()) pane.fit();
+      }
       this.reflowAll();
     };
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', onResize);
-    } else {
-      this._resizeObserver = new ResizeObserver(onResize);
+    window.addEventListener('resize', onWindowChange);
+    window.addEventListener('focus', () => onWindowChange(false));
+    document.addEventListener('visibilitychange', onWindowChange);
+    window.electronAPI?.onWindowStateChanged?.(state => {
+      const changed = this._windowState && ['minimized', 'maximized', 'fullscreen']
+        .some(key => this._windowState[key] !== state[key]);
+      this._windowState = state;
+      this._windowMinimized = state.minimized;
+      onWindowChange(Boolean(changed));
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(() => {
+        this._applyLayouts();
+        this.reflowAll();
+      });
       this._resizeObserver.observe(this.container);
     }
+  }
+
+  _canLayout() {
+    return !this._windowMinimized && !document.hidden
+      && this.container.clientWidth > 0 && this.container.clientHeight > 16;
   }
 
   _defaultBounds(slot) {
@@ -140,6 +169,7 @@ class GridManager {
   }
 
   _applyLayouts() {
+    if (!this._canLayout()) return;
     this._resolveLayoutCollisions();
     for (const [id, pane] of this.panes) {
       const layout = this.layouts.get(id);
@@ -167,7 +197,10 @@ class GridManager {
     const heightLimit = this._workspaceHeight();
     const requested = [...this.layouts.entries()].map(([id, layout]) => {
       if (!layout.custom) Object.assign(layout, this._defaultBounds(layout.slot));
-      layout.height = Math.max(Math.min(80, heightLimit), Math.min(layout.height, heightLimit));
+      // Fitting a smaller window is temporary. Keep the user's chosen height
+      // so returning from minimization or fullscreen restores the layout.
+      if (layout.custom && layout.preferredHeight == null) layout.preferredHeight = layout.height;
+      layout.height = Math.max(Math.min(80, heightLimit), Math.min(layout.preferredHeight ?? layout.height, heightLimit));
       return { id, layout, x: layout.preferredX ?? layout.x,
         y: Math.max(0, Math.min(layout.preferredY ?? layout.y, heightLimit - layout.height)) };
     });
@@ -201,6 +234,7 @@ class GridManager {
   }
 
   _resizePane(pane, before, axis, dx, dy) {
+    if (!this._canLayout()) return;
     const layout = this.layouts.get(pane.id);
     this._layoutAnchorId = pane.id;
     layout.preferredX = before.x;
@@ -210,7 +244,9 @@ class GridManager {
     if (axis.includes('x')) layout.width = Math.max(120, before.width + dx);
     if (axis.includes('y')) {
       const maximum = heightLimit - layout.preferredY;
-      layout.height = Math.max(Math.min(80, maximum), Math.min(maximum, before.height + dy));
+      const nextHeight = Math.max(Math.min(80, maximum), Math.min(maximum, before.height + dy));
+      if (nextHeight !== before.height || layout.preferredHeight == null) layout.preferredHeight = nextHeight;
+      layout.height = nextHeight;
     }
     this._applyLayouts();
     // Only this terminal's PTY needs new dimensions.
@@ -218,7 +254,7 @@ class GridManager {
   }
 
   _startDrag(pane, axis, event) {
-    if (event.button !== 0 || this.maximizedPaneId !== null) return;
+    if (event.button !== 0 || this.maximizedPaneId !== null || !this._canLayout()) return;
     this._stopDrag?.();
     event.preventDefault();
     event.stopPropagation();

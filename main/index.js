@@ -191,6 +191,20 @@ function createWindow() {
   ptyManager.setWindow(mainWindow);
   showBuildVersion(mainWindow, 'ORION IDE');
 
+  const terminalWindow = mainWindow;
+  const reportWindowState = () => {
+    if (terminalWindow.isDestroyed() || terminalWindow.webContents.isDestroyed()) return;
+    terminalWindow.webContents.send('window:state-changed', {
+      minimized: terminalWindow.isMinimized(),
+      maximized: terminalWindow.isMaximized(),
+      fullscreen: terminalWindow.isFullScreen()
+    });
+  };
+  for (const event of ['minimize', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'show', 'focus', 'resize']) {
+    terminalWindow.on(event, reportWindowState);
+  }
+  terminalWindow.webContents.on('did-finish-load', reportWindowState);
+
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
   mainWindow.webContents.once('did-finish-load', () => {
     if (startupUpdateScheduled) return;

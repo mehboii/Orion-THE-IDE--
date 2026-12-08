@@ -260,6 +260,7 @@ class TerminalPane {
 
   fit() {
     if (!this.fitAddon || !this.terminal) return;
+    if (document.hidden || (this.canFit && !this.canFit())) return;
     if (!this.xtermWrapper.clientWidth || !this.xtermWrapper.clientHeight) return;
     try {
       this.fitAddon.fit();
